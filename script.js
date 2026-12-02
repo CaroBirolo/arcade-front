@@ -89,12 +89,19 @@ function iniciarRedireccion() {
     $(selector).removeClass("hidden").addClass("bg-white");
   };
 
+  const hideSection = (selector) => {
+    $(selector).addClass("hidden").removeClass("bg-white");
+  };
+
   // JUEGOS
   if (path.includes("/juego/")) {
     loadGameBySlug(splitedPath[splitedPath.length - 1]);
     showSection("#main-game-container");
     return;
   }
+
+  // Si NO estamos en /juego/, ocultar la sección de comentarios
+  hideSection("#comentarios-section");
 
   // CATEGORIA
   if (path.includes("/categoria/")) {
@@ -306,10 +313,25 @@ function loadLetterPage(categoria, letra, pagina) {
   const letraFilter = letra ? "&letra=" + letra : "";
   const url = `${BASE_URL}/api/juegos/categoria/slug/${categoria}?page=${pagina - 1}&size=40${letraFilter}`;
 
+  const catData = _categorias.find((_cat) => _cat.slug == categoria);
+  const nombreCategoria = catData ? catData.nombre : categoria;
+
+  document.title = `${nombreCategoria} Games – Play Free Classic Games Online | FreeClassicGamesOnline`;
+
+  const metaDesc = document.querySelector('meta[name="description"]');
+  if (metaDesc) {
+    metaDesc.setAttribute('content',
+      `Play free ${nombreCategoria} games online. Browse our full collection of classic ${nombreCategoria} titles — no downloads required. FreeClassicGamesOnline.`
+    );
+  }
+
+  const canonical = document.querySelector('link[rel="canonical"]');
+  if (canonical) canonical.href = "https://www.freeclassicgamesonline.cc" + window.location.pathname;
+
   loadBaseGames({
     url,
     pagina: pagina,
-    title: _categorias.find((_cat) => _cat.slug == categoria).nombre,
+    title: nombreCategoria,
     showPages: true,
   });
 }
@@ -785,6 +807,8 @@ async function loadGameBySlug(slug) {
         `Play ${juego.nombre} free online. Classic ${juego.plataforma || ""} game playable instantly in your browser — no downloads, no registration required.`
       );
     }
+    const canonical = document.querySelector('link[rel="canonical"]');
+    if (canonical) canonical.href = "https://www.freeclassicgamesonline.cc" + window.location.pathname;
 
     const cardHtml = `
       <div class="card-juego bg-white w-full max-w-5xl mx-auto">
@@ -856,13 +880,13 @@ async function loadGameBySlug(slug) {
 
     const seccionComentarios = document.getElementById("comentarios-section");
     if (seccionComentarios) {
-      seccionComentarios.dataset.juegoId   = juego.id;
+      seccionComentarios.dataset.juegoId = juego.id;
       seccionComentarios.dataset.juegoSlug = juego.slug;
       seccionComentarios.classList.remove("hidden");
     }
 
     if (window.sistemaComentarios) {
-      window.sistemaComentarios.juegoId   = juego.id;
+      window.sistemaComentarios.juegoId = juego.id;
       window.sistemaComentarios.juegoSlug = juego.slug;
       window.sistemaComentarios.cargarComentarios();
     }

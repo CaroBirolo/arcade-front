@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel de Administrador - FreeClassicGamesOnline</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .comentario-card {
+      @apply border rounded-lg p-4 hover:shadow-lg transition-shadow;
+    }
+
+    .comentario-header {
+      @apply font-semibold text-blue-900 mb-2;
+    }
+
+    .comentario-rating {
+      @apply text-yellow-500 text-sm mb-2;
+    }
+
+    .comentario-texto {
+      @apply text-gray-700 text-sm mb-3;
+    }
+
+    .comentario-meta {
+      @apply text-xs text-gray-500 mb-3;
+    }
+
+    .btn-actions {
+      @apply flex gap-2;
+    }
+
+    .btn-actions button {
+      @apply px-3 py-1 rounded text-sm font-medium transition-colors text-white;
+    }
+
+    .btn-aprobar {
+      @apply bg-green-600 hover:bg-green-700;
+    }
+
+    .btn-rechazar {
+      @apply bg-red-600 hover:bg-red-700;
+    }
+  </style>
+</head>
+
+<body class="bg-gray-50 text-gray-900">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-gray-200 sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div>
+        <h1 class="text-2xl font-bold text-blue-900">Panel de Administración</h1>
+        <p class="text-sm text-gray-600">Gestión de comentarios pendientes</p>
+      </div>
+      <button id="btn-logout" class="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition">
+        Cerrar sesión
+      </button>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="max-w-6xl mx-auto px-4 py-8">
+
+    <!-- Login Modal -->
+    <div id="login-modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-[999] hidden">
+      <div class="bg-white rounded-lg p-8 max-w-md w-full mx-4">
+        <h2 class="text-2xl font-bold mb-4 text-blue-900">Acceso Restringido</h2>
+        <p class="text-gray-600 mb-6">Ingresa la contraseña de administrador</p>
+
+        <form id="login-form" class="space-y-4">
+          <div>
+            <label for="admin-password" class="block text-sm font-medium mb-1">Contraseña</label>
+            <input type="password" id="admin-password" placeholder="Contraseña" required
+              class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+
+          <button type="submit" class="w-full px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition font-medium">
+            Ingresar
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Content -->
+    <div id="content" class="hidden">
+
+      <!-- Stats -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+        <div class="bg-white rounded-lg p-6 border border-gray-200">
+          <div class="text-gray-600 text-sm font-medium">Comentarios Pendientes</div>
+          <div class="text-3xl font-bold text-blue-900 mt-2" id="count-pendientes">0</div>
+        </div>
+        <div class="bg-white rounded-lg p-6 border border-gray-200">
+          <div class="text-gray-600 text-sm font-medium">Comentarios Aprobados</div>
+          <div class="text-3xl font-bold text-green-600 mt-2" id="count-aprobados">-</div>
+        </div>
+        <div class="bg-white rounded-lg p-6 border border-gray-200">
+          <div class="text-gray-600 text-sm font-medium">Estado</div>
+          <div class="text-lg font-medium text-green-600 mt-2">✓ Conectado</div>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="bg-white rounded-lg p-4 border border-gray-200 mb-6 flex gap-3">
+        <button class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition font-medium" onclick="cargarComentarios()">
+          ↻ Recargar
+        </button>
+      </div>
+
+      <!-- Comments List -->
+      <div id="comentarios-list" class="space-y-4">
+        <div class="text-center py-12 text-gray-500">
+          <p>Cargando comentarios...</p>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <script>
+    const API_URL = "https://fcgo-api.contactoretroverse.workers.dev";
+    let adminKey = null;
+
+    // Verificar autenticación al cargar
+    function verificarAuth() {
+      adminKey = localStorage.getItem("admin_key");
+      const loginModal = document.getElementById("login-modal");
+      const content = document.getElementById("content");
+
+      if (adminKey) {
+        loginModal.classList.add("hidden");
+        content.classList.remove("hidden");
+        cargarComentarios();
+      } else {
+        loginModal.classList.remove("hidden");
+        content.classList.add("hidden");
+      }
+    }
+
+    // Manejar login
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const password = document.getElementById("admin-password").value;
+      const key = "fcgo_admin_123"; // Cambiar a variable de entorno
+
+      if (password === key) {
+        adminKey = key;
+        localStorage.setItem("admin_key", adminKey);
+        document.getElementById("admin-password").value = "";
+        verificarAuth();
+      } else {
+        alert("Contraseña incorrecta");
+      }
+    });
+
+    // Logout
+    document.getElementById("btn-logout").addEventListener("click", () => {
+      localStorage.removeItem("admin_key");
+      adminKey = null;
+      verificarAuth();
+    });
+
+    // Cargar comentarios pendientes
+    async function cargarComentarios() {
+      if (!adminKey) return;
+
+      const list = document.getElementById("comentarios-list");
+      list.innerHTML = '<div class="text-center py-12 text-gray-500">Cargando comentarios...</div>';
+
+      try {
+        const response = await fetch(
+          `${API_URL}/api/admin/comentarios/pendientes?key=${encodeURIComponent(adminKey)}`
+        );
+
+        if (!response.ok) {
+          throw new Error(`Error HTTP: ${response.status}`);
+        }
+
+        const comentarios = await response.json();
+
+        // Actualizar contador
+        document.getElementById("count-pendientes").textContent = comentarios.length || 0;
+
+        if (!comentarios || comentarios.length === 0) {
+          list.innerHTML = '<div class="text-center py-12 text-gray-500">No hay comentarios pendientes 🎉</div>';
+          return;
+        }
+
+        list.innerHTML = comentarios
+          .map((c) => crearTarjetaComentario(c))
+          .join("");
+      } catch (err) {
+        console.error("Error cargando comentarios:", err);
+        list.innerHTML = `<div class="text-center py-12 text-red-600">Error al cargar comentarios</div>`;
+      }
+    }
+
+    // Crear tarjeta de comentario
+    function crearTarjetaComentario(comentario) {
+      const fecha = new Date(comentario.fecha_creacion).toLocaleDateString("es-ES", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      });
+
+      const stars = "⭐".repeat(Math.min(Math.max(parseInt(comentario.rating) || 1, 1), 5));
+
+      return `
+        <div class="comentario-card bg-white border-blue-200">
+          <div class="flex justify-between items-start mb-3">
+            <div>
+              <div class="comentario-header">${escaparHTML(comentario.nombre)}</div>
+              <div class="comentario-meta">
+                ${escaparHTML(comentario.email)} • ${fecha}
+              </div>
+            </div>
+            <span class="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded">ID: ${comentario.id}</span>
+          </div>
+
+          <div class="comentario-rating">${stars}</div>
+          <div class="comentario-meta">Juego: <strong>${escaparHTML(comentario.juego_slug)}</strong></div>
+          <div class="comentario-texto">"${escaparHTML(comentario.contenido)}"</div>
+
+          <div class="btn-actions">
+            <button class="btn-aprobar" onclick="aprobarComentario(${comentario.id})">
+              ✓ Aprobar
+            </button>
+            <button class="btn-rechazar" onclick="rechazarComentario(${comentario.id})">
+              ✗ Rechazar
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // Aprobar comentario
+    async function aprobarComentario(id) {
+      if (!confirm("¿Aprobar este comentario?")) return;
+
+      try {
+        const response = await fetch(
+          `${API_URL}/api/admin/comentarios/${id}/aprobar?key=${encodeURIComponent(adminKey)}`,
+          { method: "PATCH" }
+        );
+
+        if (!response.ok) throw new Error("Error al aprobar");
+
+        alert("✓ Comentario aprobado");
+        cargarComentarios();
+      } catch (err) {
+        alert("Error al aprobar: " + err.message);
+      }
+    }
+
+    // Rechazar comentario
+    async function rechazarComentario(id) {
+      if (!confirm("¿Rechazar y eliminar este comentario?")) return;
+
+      try {
+        const response = await fetch(
+          `${API_URL}/api/admin/comentarios/${id}/rechazar?key=${encodeURIComponent(adminKey)}`,
+          { method: "PATCH" }
+        );
+
+        if (!response.ok) throw new Error("Error al rechazar");
+
+        alert("✓ Comentario rechazado");
+        cargarComentarios();
+      } catch (err) {
+        alert("Error al rechazar: " + err.message);
+      }
+    }
+
+    // Escapar HTML
+    function escaparHTML(texto) {
+      const div = document.createElement("div");
+      div.textContent = texto;
+      return div.innerHTML;
+    }
+
+    // Inicializar
+    verificarAuth();
+  </script>
+
+</body>
+
+</html>
